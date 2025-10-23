@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>単語理解度チェック</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #f4f4f4;
+            margin: 0;
+            flex-direction: column;
+        }
+        .container {
+            background-color: #fff;
+            padding: 20px 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            width: 90%;
+            max-width: 600px;
+            text-align: center;
+        }
+        h1 {
+            color: #333;
+        }
+        #question-area {
+            margin-top: 20px;
+        }
+        #word {
+            font-size: 2em;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: #007bff;
+        }
+        .options button {
+            display: block;
+            width: 100%;
+            padding: 15px;
+            margin-bottom: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background-color: #e9e9e9;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: background-color 0.3s, border-color 0.3s;
+        }
+        .options button:hover {
+            background-color: #dcdcdc;
+            border-color: #bbb;
+        }
+        .options button.correct {
+            background-color: #d4edda;
+            border-color: #28a745;
+        }
+        .options button.incorrect {
+            background-color: #f8d7da;
+            border-color: #dc3545;
+        }
+        #timer, #score {
+            font-size: 1.2em;
+            margin-top: 20px;
+            color: #555;
+            font-weight: bold;
+        }
+        #result-area {
+            margin-top: 20px;
+            display: none;
+        }
+        #final-score {
+            font-size: 2.5em;
+            color: #007bff;
+            margin-bottom: 20px;
+        }
+        #restart-button {
+            padding: 15px 30px;
+            font-size: 1.2em;
+            background-color: #28a745;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        #restart-button:hover {
+            background-color: #218838;
+        }
+        .start-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .start-screen h2 {
+            margin-bottom: 30px;
+            color: #333;
+        }
+        #start-button {
+            padding: 15px 30px;
+            font-size: 1.5em;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        #start-button:hover {
+            background-color: #0056b3;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>単語理解度チェック</h1>
+
+        <div id="start-screen" class="start-screen">
+            <h2>制限時間1分！目指せハイスコア！</h2>
+            <button id="start-button">テスト開始</button>
+        </div>
+
+        <div id="game-screen" style="display: none;">
+            <div id="timer">残り時間: 60秒</div>
+            <div id="score">得点: 0</div>
+            <div id="question-area">
+                <div id="word"></div> <!-- 日本語訳が表示される -->
+                <div class="options" id="options-container">
+                    <!-- 英単語の選択肢がJavaScriptで挿入されます -->
+                </div>
+            </div>
+        </div>
+
+        <div id="result-area">
+            <h2>テスト終了！</h2>
+            <div id="final-score">合計得点: 0</div>
+            <button id="restart-button">もう一度解く</button>
+        </div>
+    </div>
+
+    <script>
+        const words = [
+            { en: "plentiful", ja: "豊富な" },
+            { en: "resources", ja: "資源" },
+            { en: "tap", ja: "（水道などの）栓、蛇口" },
+            { en: "bottled", ja: "ボトル入りの" },
+            { en: "billion", ja: "10億の" },
+            { en: "population", ja: "人口" },
+            { en: "researcher", ja: "研究者" },
+            { en: "predict", ja: "～を予測する" },
+            { en: "nearly", ja: "ほとんど、～近い" },
+            { en: "shortage", ja: "不足" },
+            { en: "surprisingly", ja: "驚いたことに" },
+            { en: "partly", ja: "一部分は" },
+            { en: "consume", ja: "～を消費する" },
+            { en: "invisible", ja: "目に見えない" },
+            { en: "huge", ja: "ばく大な" },
+            { en: "grain", ja: "穀物" },
+            { en: "liter", ja: "リットル〔体積の単位〕" },
+            { en: "kilogram", ja: "キログラム〔重量の単位〕" },
+            { en: "indirectly", ja: "間接的に" },
+            { en: "bun", ja: "（ハンバーガー用の）丸いパン" },
+            { en: "imported", ja: "輸入された" },
+            { en: "graph", ja: "グラフ" },
+            { en: "annually", ja: "毎年" },
+            { en: "export", ja: "～を輸出する" }
+        ];
+
+        let currentQuestion = null;
+        let score = 0;
+        let timeLeft = 60;
+        let timerInterval;
+        let answeredThisQuestion = false;
+        let lastQuestionIndex = -1;
+
+        const startScreen = document.getElementById('start-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const resultArea = document.getElementById('result-area');
+        const startButton = document.getElementById('start-button');
+        const wordDisplay = document.getElementById('word');
+        const optionsContainer = document.getElementById('options-container');
+        const timerDisplay = document.getElementById('timer');
+        const scoreDisplay = document.getElementById('score');
+        const finalScoreDisplay = document.getElementById('final-score');
+        const restartButton = document.getElementById('restart-button');
+
+        startButton.addEventListener('click', startGame);
+        restartButton.addEventListener('click', startGame);
+
+        function startGame() {
+            score = 0;
+            timeLeft = 60;
+            scoreDisplay.textContent = `得点: ${score}`;
+            timerDisplay.textContent = `残り時間: ${timeLeft}秒`;
+            resultArea.style.display = 'none';
+            startScreen.style.display = 'none';
+            gameScreen.style.display = 'block';
+            answeredThisQuestion = false;
+            lastQuestionIndex = -1;
+
+            clearInterval(timerInterval);
+            timerInterval = setInterval(updateTimer, 1000);
+            
+            nextQuestion();
+        }
+
+        function updateTimer() {
+            timeLeft--;
+            timerDisplay.textContent = `残り時間: ${timeLeft}秒`;
+
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                endGame();
+            }
+        }
+
+        function nextQuestion() {
+            if (timeLeft <= 0) return;
+
+            answeredThisQuestion = false;
+            optionsContainer.innerHTML = '';
+
+            let questionIndex;
+            do {
+                questionIndex = Math.floor(Math.random() * words.length);
+            } while (questionIndex === lastQuestionIndex);
+            
+            currentQuestion = words[questionIndex];
+            lastQuestionIndex = questionIndex;
+            wordDisplay.textContent = currentQuestion.ja; // ★★変更点★★：日本語訳を問題として表示
+
+            const options = [currentQuestion.en]; // ★★変更点★★：正解の選択肢を英単語にする
+            let wrongOptionsCount = 0;
+            while (wrongOptionsCount < 3) {
+                const wrongIndex = Math.floor(Math.random() * words.length);
+                const wrongAnswer = words[wrongIndex].en; // ★★変更点★★：不正解の選択肢も英単語にする
+                if (!options.includes(wrongAnswer)) {
+                    options.push(wrongAnswer);
+                    wrongOptionsCount++;
+                }
+            }
+
+            options.sort(() => Math.random() - 0.5);
+
+            options.forEach(option => {
+                const button = document.createElement('button');
+                button.textContent = option;
+                button.addEventListener('click', () => selectAnswer(button, option));
+                optionsContainer.appendChild(button);
+            });
+        }
+
+        function selectAnswer(selectedButton, selectedOption) {
+            if (answeredThisQuestion || timeLeft <= 0) return;
+            answeredThisQuestion = true;
+
+            const allButtons = optionsContainer.querySelectorAll('button');
+            allButtons.forEach(btn => btn.disabled = true);
+
+            if (selectedOption === currentQuestion.en) { // ★★変更点★★：選択されたオプションと正解の英単語を比較
+                score++;
+                scoreDisplay.textContent = `得点: ${score}`;
+                selectedButton.classList.add('correct');
+            } else {
+                score -= 5;
+                if (score < 0) score = 0;
+                scoreDisplay.textContent = `得点: ${score}`;
+                selectedButton.classList.add('incorrect');
+                allButtons.forEach(btn => {
+                    if (btn.textContent === currentQuestion.en) { // ★★変更点★★：正解の英単語に正しいスタイルを適用
+                        btn.classList.add('correct');
+                    }
+                });
+            }
+
+            setTimeout(() => {
+                allButtons.forEach(btn => btn.classList.remove('correct', 'incorrect'));
+                allButtons.forEach(btn => btn.disabled = false);
+                nextQuestion();
+            }, 1000);
+        }
+
+        function endGame() {
+            gameScreen.style.display = 'none';
+            resultArea.style.display = 'block';
+            finalScoreDisplay.textContent = `合計得点: ${score}`;
+        }
+    </script>
+</body>
+</html>
